@@ -1,0 +1,62 @@
+// Menus, keys, touch, gamepads and what each event looks and sounds like.
+import { create, step, hands, nudge } from './sim.js';
+import { floorOf, W } from './table.js';
+import { makeView, forget } from './view.js';
+import { title } from './things.js';
+import { BONE, GOLD, STONE, ASH } from './pix.js';
+import { play, wake, hush, sound, music } from './audio.js';
+const $ = q => document.querySelector(q), canvas = $('#view'), sheet = $('#sheet'), live = $('#live'), KEY = 'bury-me-twice';
+const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })(), store = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch {} }; saved.scores ??= []; sound.on = saved.sound !== false;
+let g, view, mode = 'title', acc = 0, last = 0, slow = 0; const press = { left: new Set(), right: new Set(), pull: new Set() };
+const best = () => saved.scores[0] || 0, clear = () => Object.values(press).forEach(s => s.clear());
+
+function fit() { const d = devicePixelRatio || 1, w = Math.round(innerWidth * d), h = Math.round(innerHeight * d), z = Math.max(1, Math.floor(Math.min(w / W, h / 350))); view.size(Math.ceil(w / z), Math.ceil(h / z), z); canvas.style.width = view.w * z / d + 'px'; canvas.style.height = view.h * z / d + 'px'; }
+const SEAL = { bone: ['Bone seal broken', 'The yard is quiet'], wood: ['Wood seal broken', 'The cellar is empty'], stone: ['Stone seal broken', 'The saints look away'] }, GIFT = { hand: 'A hand to hold', mult: 'Souls count more', save: 'A longer rope', gold: 'Gold teeth' };
+function hear(e) {
+  const v = view, { x, y } = e, B = { c: BONE, lo: 2, hi: 6, stain: false }; if (mode === 'play') play(e.k, e.k === 'bump' ? e.i : e.v);
+  switch (e.k) {
+    case 'points': v.pop(e.v.toLocaleString('en-US'), x, y); break;
+    case 'knock': if (e.v > 260) v.add(x, y, 4, { ...B, s: 60, life: .3 }); break; case 'bump': v.shake = 3; e.i > 1 && e.i < 5 ? v.add(x, y, 12, { s: 130 }) : v.add(x, y, 7, { c: GOLD, lo: 3, hi: 7, stain: false, s: 110, life: .4 }); break; case 'sling': v.shake = 2; v.add(x, y, 5, { ...B, s: 80, life: .4 }); break;
+    case 'tomb': v.shake = 4; v.add(x, y, 16, { c: ASH, lo: 3, hi: 8, stain: false, s: 90, up: 60 }); break; case 'yard': v.say('All five fell', 'The hand is back on your left'); break; case 'slay': v.shake = 4; v.add(x, y, 26, { s: 140 }); if (e.foe !== 'thing') v.add(x, y, 10, B); slow = .05; break; case 'wound': v.shake = 3; v.add(x, y, 16, { s: 120 }); break;
+    case 'cage': v.shake = 2; v.add(x, y, 6, { c: STONE, lo: 5, hi: 9, stain: false, s: 100, life: .4 }); break; case 'stab': v.shake = 9; slow = .09; v.add(x, y, 44, { s: 210, up: 60, life: 1.2 }); break; case 'candle': v.add(x, y - 8, 8, { c: GOLD, lo: 3, hi: 7, stain: false, s: 40, up: 50, life: .6 }); break; case 'sigil': v.add(x, y, 8, { c: GOLD, lo: 3, hi: 6, stain: false }); break;
+    case 'rap': v.shake = 4; v.add(x, y, 8, { ...B, s: 90 }); v.pop(e.n === 1 ? 'once more' : `${e.n} more`, 84, 478); break; case 'door': v.shake = 5; v.say('The door is open', 'Go down to the cellar'); break; case 'seal': setTimeout(() => mode === 'play' && !g.heart.open && v.say(...SEAL[e.name]), 900); break; case 'mass': v.say('Four candles', 'Somebody is praying'); break;
+    case 'open': v.shake = 10; v.flash = .8; setTimeout(() => v.say('The heart is bare', 'Go up and break it', 3), 1000); break; case 'kill': v.shake = 16; v.flash = 1.2; slow = .5; v.wash(); v.add(144, 92, 160, { s: 300, up: 80, life: 1.8 }); setTimeout(() => v.say(`Night ${g.night}`, 'It grows back. It always does', 3.4), 1800); break;
+    case 'twice': v.say('Bury me twice', 'Two skulls, double points', 2.6); break; case 'cellar': v.say('Nobody home', 'They are both out already'); break; case 'dig': v.say(GIFT[e.gift], 'You dug it up'); v.add(x, y, 14, { c: ASH, lo: 2, hi: 6, stain: false, up: 90 }); break; case 'spit': v.shake = 3; v.add(x, y, 10, { s: 100 }); break; case 'hand': v.shake = 5; v.pop('not yet', 40, 930); break; case 'mult': v.say(`Souls x${e.n}`, 'Three marks'); break;
+    case 'back': v.say('Not deep enough', 'The ground gives you back', 1.8); break; case 'drain': v.shake = 7; v.add(e.x, 1000, 50, { s: 170, up: 150, life: 1 }); break; case 'bonus': v.say(e.v ? e.v.toLocaleString('en-US') : 'Swallowed', e.v ? `${e.souls} souls x${e.mult}` : g.tilted ? 'The dead do not like to be shaken' : 'No souls, no bonus', 2.4); break; case 'extra': setTimeout(() => v.say('Another skull', 'You will need it'), 600); break;
+    case 'nudge': v.shake = 5; break; case 'tilt': v.say('Tilt', 'You woke them all'); break; case 'over': finish(); break;
+  }
+}
+function finish() { if (mode !== 'play') { g = create(); return; } const top = g.score > best(); saved.scores = [...saved.scores, g.score].sort((a, b) => b - a).slice(0, 5); store(); play('over'); music.on = false; const at = saved.scores.indexOf(g.score); show('over', `<h2>${top ? 'Your best grave yet' : 'Here you lie'}</h2><p class="big">${g.score.toLocaleString('en-US')}</p><ol>${saved.scores.map((s, i) => `<li${i === at ? ' class="you"' : ''}><span>${s.toLocaleString('en-US')}</span></li>`).join('')}</ol><div class="menu"><button data-do="start">Dig again</button><button data-do="title">Leave</button></div>`); live.textContent = `Game over. ${g.score} points.`; }
+
+const LOGO = title(['bury me', 'twice'], 3).canvas();
+function show(name, html) { mode = name; clear(); sheet.className = name; sheet.innerHTML = html; sheet.querySelector('button')?.focus({ preventScroll: true }); document.body.dataset.mode = name; }
+const noise = () => `<button data-do="sound">Sound ${sound.on ? 'on' : 'off'}</button>`;
+const DO = {
+  title() { g = create(); music.on = false; view.says = []; show('title', `<div id="logo"></div><div class="menu"><button data-do="start">Rise</button><button data-do="how">How to play</button>${noise()}</div>${best() ? `<p>Best ${best().toLocaleString('en-US')}</p>` : ''}`); LOGO.setAttribute('role', 'img'); LOGO.setAttribute('aria-label', 'Bury me twice'); $('#logo').append(LOGO); },
+  start() { wake(); g = create(); view.wash(); view.says = []; music.on = true; show('play', ''); document.activeElement?.blur(); view.say('First night', matchMedia('(pointer: coarse)').matches ? 'Hold anywhere, then let go' : 'Hold space, then let go', 3); },
+  how() { show('how', `<h2>How to play</h2><p>You are the skull. Break three seals, then break the heart.</p><dl><dt>Stones</dt><dd>In the cemetery, knock down all five.</dd><dt>Cabin</dt><dd>In the woods, knock until the door opens, then go in. A second skull comes out of the grave and everything counts double.</dd><dt>Candles</dt><dd>In the cathedral, light all four.</dd><dt>Heart</dt><dd>With the seals gone, hit it until it stops.</dd></dl><table><tr><td>Flippers</td><td>Left and right arrows, Z and /, or A and D</td></tr><tr><td>Launch</td><td>Hold space or down, let go</td></tr><tr><td>Shove the table</td><td>Up, or X and full stop. Four quick ones tilt it</td></tr><tr><td>Pause, sound</td><td>P, M</td></tr><tr><td>Touch</td><td>Left half, right half. Swipe up to shove</td></tr><tr><td>Gamepad</td><td>Shoulders, A to launch, Y to shove</td></tr></table><div class="menu"><button data-do="title">Back</button></div>`); },
+  pause() { if (mode !== 'play' || bk.still) return; music.on = false; show('pause', `<h2>Resting</h2><div class="menu"><button data-do="resume">Go on</button>${noise()}<button data-do="title">Leave</button></div>`); }, resume() { wake(); music.on = true; show('play', ''); },
+  sound() { sound.on = !sound.on; saved.sound = sound.on; store(); wake(); const b = sheet.querySelector('[data-do=sound]'); if (b) b.textContent = `Sound ${sound.on ? 'on' : 'off'}`; },
+};
+sheet.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) { wake(); play('pick'); DO[b.dataset.do](); } }); $('#pause').addEventListener('click', () => DO.pause());
+
+const MAP = { ArrowLeft: 'left', KeyZ: 'left', KeyA: 'left', ShiftLeft: 'left', ArrowRight: 'right', Slash: 'right', KeyD: 'right', ShiftRight: 'right', Space: 'pull', ArrowDown: 'pull', Enter: 'pull' }, SHOVE = { ArrowUp: 0, KeyX: 1, Period: -1, KeyW: 0 };
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.code === 'KeyM' && !e.repeat) return DO.sound(); if (mode !== 'play') { if (e.code === 'Escape' || (e.code === 'KeyP' && mode === 'pause')) return mode === 'pause' ? DO.resume() : mode !== 'title' && DO.title(); const l = [...sheet.querySelectorAll('button')], d = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (d && l.length) { e.preventDefault(); l[(l.indexOf(document.activeElement) + d + l.length) % l.length].focus(); play('move'); } return; }
+  if (e.code === 'Escape' || e.code === 'KeyP') return DO.pause(); if (MAP[e.code]) { e.preventDefault(); if (!e.repeat) { wake(); on(MAP[e.code], e.code); } } if (e.code in SHOVE && !e.repeat) { e.preventDefault(); nudge(g, SHOVE[e.code]); }
+});
+addEventListener('keyup', e => MAP[e.code] && off(MAP[e.code], e.code));
+function on(k, id) { if (k !== 'pull' && !press[k].size && !g.tilted) play('up'); press[k].add(id); } function off(k, id) { if (press[k].delete(id) && k !== 'pull' && !press[k].size) play('down'); }
+const fingers = new Map(), waiting = () => g.balls.length && g.balls.every(b => b.lane && b.y > 985);
+canvas.addEventListener('pointerdown', e => { if (mode !== 'play') return; wake(); e.preventDefault(); try { canvas.setPointerCapture(e.pointerId); } catch {} const k = waiting() ? 'pull' : e.clientX < innerWidth / 2 ? 'left' : 'right'; fingers.set(e.pointerId, { k, y: e.clientY }); on(k, 'p' + e.pointerId); });
+canvas.addEventListener('pointermove', e => { const f = fingers.get(e.pointerId); if (f && !f.done && f.k !== 'pull' && f.y - e.clientY > 60) { f.done = true; nudge(g, f.k === 'left' ? 1 : -1); } }); for (const k of ['pointerup', 'pointercancel']) canvas.addEventListener(k, e => { const f = fingers.get(e.pointerId); if (f) { off(f.k, 'p' + e.pointerId); fingers.delete(e.pointerId); } }); canvas.addEventListener('contextmenu', e => e.preventDefault());
+let was = {}; function pads() { const now = {}; for (const p of navigator.getGamepads?.() || []) if (p) { const b = i => p.buttons[i]?.pressed; if (b(4) || b(6) || b(14)) now.left = 1; if (b(5) || b(7) || b(15) || b(1)) now.right = 1; if (b(0) || b(13)) now.pull = 1; if (b(3) || b(12)) now.shove = 1; if (b(9)) now.start = 1; if (b(12)) now.up = 1; } for (const k of ['left', 'right', 'pull']) if (now[k] && !was[k] && mode === 'play') on(k, 'pad'); else if (!now[k] && was[k]) off(k, 'pad'); const hit = k => now[k] && !was[k]; if (mode === 'play') { if (hit('shove')) nudge(g, 0); if (hit('start')) DO.pause(); } else { const l = [...sheet.querySelectorAll('button')], i = l.indexOf(document.activeElement); if (hit('pull') && was.free) (l[Math.max(0, i)])?.click(); if (hit('left') || hit('up')) l[(i - 1 + l.length) % l.length]?.focus(); if (hit('right')) l[(i + 1) % l.length]?.focus(); } now.free = !now.pull; was = now; }
+
+function tick(dt) {
+  if (mode === 'play') { g.left = press.left.size > 0; g.right = press.right.size > 0; g.pulling = press.pull.size > 0; } else hands(g, .75);
+  for (const e of step(g, dt).splice(0)) hear(e); const b = g.balls[0]; if (b) music.mood = g.heart.open ? 3 : floorOf(b.y);
+}
+function frame(now) { const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; pads(); if (!bk.still) { if (mode !== 'pause') { if (slow > 0) slow -= dt; acc += dt * (slow > 0 ? .25 : 1); while (acc >= 1 / 60) { acc -= 1 / 60; tick(1 / 60); } } view.draw(g, mode === 'pause' ? 0 : dt, { on: mode === 'play' || mode === 'pause' || mode === 'over', best: best() }); } requestAnimationFrame(frame); }
+const bk = window.bk = { get g() { return g; }, set g(v) { g = v; }, get view() { return view; }, get mode() { return mode; }, DO, hear, tick, fit, LOGO, still: false };
+await Promise.all([document.fonts.load('16px Precinct'), document.fonts.load('32px Marquee')]).catch(() => {}); forget(); view = makeView(canvas); view.hearbeat = () => mode === 'play' && play('beat'); addEventListener('resize', () => bk.still || fit()); fit(); DO.title(); requestAnimationFrame(frame); document.body.classList.add('ready');
+document.addEventListener('visibilitychange', () => { if (document.hidden) { DO.pause(); hush(); } else wakeIf(); }); addEventListener('blur', () => { clear(); if (mode === 'play') DO.pause(); }); const wakeIf = () => navigator.userActivation?.hasBeenActive && wake();
