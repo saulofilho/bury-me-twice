@@ -1,11 +1,11 @@
 # BURY ME TWICE
 
-![The title in blackletter over a cathedral with a heart above it](media/card.jpg)
+![The title in blackletter over a castle with a heart above it](media/card.jpg)
 
-Pixel pinball in the browser. The ball is a skull, the flippers are arm bones and
-the drain has teeth.
+Pixel pinball in the browser, on an old television. The ball is a skull, the
+flippers are arm bones and the drain has teeth.
 
-![The skull breaking the heart over the cathedral](media/play.gif)
+![The skull breaking the heart over the castle](media/play.gif)
 
 ## The game
 
@@ -16,7 +16,7 @@ and you land on the next. Fall through the last and you are eaten.
   in it, two candle skulls, and a hand on the left that throws you back once.
 - **The woods**: a cabin, three eyes that watch the ball, three marks and a lump
   with too many teeth.
-- **The cathedral**: two saints, four candles and the heart.
+- **The castle**: two saints, four candles and the heart.
 
 Break three seals to lay the heart bare: fell the **stones**, go into the
 **cabin**, light the **candles**. Then hit the heart until it stops. It grows
@@ -28,7 +28,7 @@ grave, and all points are doubled while both are up.
 You have three skulls. For the first seconds after a launch the ground gives
 you back. The first heart is worth one more skull, and so is a good score.
 
-<img src="media/table.png" width="288" alt="The whole table: cathedral, woods and cemetery">
+<img src="media/table.png" width="288" alt="The whole table: castle, woods and cemetery">
 
 ## Keys
 
@@ -59,8 +59,10 @@ the page opens, and every sound is made on the spot.
 | `src/table.js` | The shape of the table. The ball and the painter read the same walls |
 | `src/sim.js` | The ball, the flippers and the rules, 600 steps a second. No picture and no sound |
 | `src/pix.js` | Palettes, noise and dither |
+| `src/castle.js` | The castle, drawn like a print |
 | `src/paint.js` | The three skies and the walls between them |
 | `src/things.js` | Everything that moves, and the title, written with a simulated broad pen |
+| `src/crt.js` | The television, its glass and the room |
 | `src/view.js` | Camera, light, blood and score |
 | `src/audio.js` | Organ, bells, bones and meat |
 | `src/main.js` | Menus and controls |

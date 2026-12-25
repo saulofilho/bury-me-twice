@@ -1,5 +1,6 @@
 // The still picture: three skies, one on top of the other, and the walls between them.
 import { W, H, walls, edges, floorOf } from './table.js';
+import { castle } from './castle.js';
 import { Pix, ASH, BLOOD, DUSK, STONE, BONE, GOLD, tone, bayer, hash, noise, fbm, rng, clamp, mix, smooth } from './pix.js';
 
 export function skull(p, cx, cy, r, R = BONE, glow, dark = .0) { // a skull that fits any corner
@@ -11,9 +12,8 @@ export function skull(p, cx, cy, r, R = BONE, glow, dark = .0) { // a skull that
     const l = top <= 1 ? -.45 * x - .62 * y + .62 * Math.sqrt(1 - Math.min(1, top)) : .1 - x * .5 - (y - .7) * .5; return tone(R, clamp(.5 + l * .55 - dark, .16, 1), px, py, .6);
   });
 }
-const arch = (p, x, y, w, h, c, rim) => { for (let v = 0; v < h; v++) { const s = v < w ? Math.sqrt(1 - (1 - v / w) ** 2) * w / 2 : w / 2; for (let u = -Math.floor(s); u <= Math.floor(s); u++) p.set(x + u, y + v, typeof c === 'function' ? c(u, v) : c); if (rim) { p.set(x - Math.floor(s) - 1, y + v, rim); p.set(x + Math.floor(s) + 1, y + v, rim); } } if (rim) p.set(x, y - 1, rim); };
 
-// ---- first floor: a burning evening, and a cathedral under the heart
+// ---- first floor: a burning evening, and a castle under the heart
 function dusk(p) {
   const r = rng(12), layers = [0, 1, 2, 3, 4].map(k => ({ base: 40 + k * 58, puffs: Array.from({ length: 20 }, () => { const x = r() * 330 - 20; return { x, y: 46 + k * 56 + (x - 144) * (k % 2 ? -.22 : .26) + r() * 26, r: 14 + r() * 26 }; }) }));
   p.each(0, 0, W, 336, (x, y) => {
@@ -21,16 +21,7 @@ function dusk(p) {
     for (const [k, l] of layers.entries()) { let best = 0, nx = 0, ny = 0; for (const c of l.puffs) { const dx = x - c.x, dy = (y - c.y) * 1.35, v = c.r - Math.hypot(dx, dy) + (noise(x * .16, y * .2, k) - .5) * 7; if (v > best) { best = v; nx = dx / c.r; ny = dy / c.r; } } if (best > 0) { t = .1 + k * .085 + clamp(.24 - best * .02, 0, .24) + clamp(ny * .26 + nx * .14 + .06, -.07, .3); R = k < 1 ? STONE : DUSK; } }
     return tone(R, clamp(t * .74, 0, .74), x, y, .9);
   });
-  const C = (t, x, y) => tone(STONE, t, x, y, .5);
-  const tower = (x, base, w, top, k) => { // body, two rows of windows, cornices, a spire with a cross
-    p.each(x - w / 2, top, x + w / 2, base, (px, py) => { const u = (px - x) / w; if ((py - top) % 26 < 2) return C(k + .16, px, py); if ((py - top) % 26 === 2) return C(k - .13, px, py); return C(k - u * .2 - (hash(px >> 2, py >> 2, 5) > .8 ? .07 : 0), px, py); });
-    for (let y = top + 7; y < base - 12; y += 26) for (const o of w > 26 ? [-w / 4, w / 4] : [0]) arch(p, Math.round(x + o), y, 5, 15, (u, v) => hash(x, y, o) > .45 ? tone(DUSK, .9 - v * .03, u + x, v) : STONE[0], C(k + .2, x, y));
-    const h = w * 1.9; for (let v = 0; v < h; v++) { const s = w / 2 * v / h; for (let u = -s; u <= s; u++) p.set(x + u, top - h + v, C(k + (u < -s * .2 ? .13 : u > s * .5 ? -.13 : 0) - (v % 6 === 0 ? .1 : 0), x + u, v)); if (v % 7 === 3) { p.set(x - s - 1, top - h + v, C(k + .1, 0, 0)); p.set(x + s + 1, top - h + v, C(k - .1, 0, 0)); } }
-    p.line(x, top - h - 8, x, top - h, STONE[1]).line(x - 2, top - h - 5, x + 2, top - h - 5, STONE[1]); for (const s of [-1, 1]) for (let v = 0; v < 10; v++) for (let u = 0; u <= v / 4; u++) p.set(x + s * w / 2 + u * -s, top - 9 + v, C(k, u, v));
-  };
-  tower(20, 330, 22, 252, .2); tower(258, 330, 26, 236, .2); tower(82, 330, 24, 232, .25); tower(182, 330, 26, 224, .25); tower(110, 330, 20, 206, .32); tower(154, 330, 20, 206, .32); tower(132, 330, 30, 218, .37);
-  p.each(100, 264, 166, 330, (x, y) => { const d = Math.hypot(x - 132, y - 282); return d < 13 ? (d > 11 ? C(.6, x, y) : (Math.abs(Math.sin(Math.atan2(y - 282, x - 132) * 4)) < .24 || Math.abs(d - 6) < .7) ? STONE[1] : tone(d < 6 ? GOLD : DUSK, .72 - d * .02, x, y)) : null; });
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) for (let a = 0; a < 40; a++) { const t = a / 40 * Math.PI / 2; p.set(132 + s * (17 + i * 3 + Math.sin(t) * 24), 330 - Math.cos(t) * (52 - i * 10), C(.45 - i * .08, a, i)); }
+  castle(p);
 }
 
 // ---- second floor: red fog between black trees

@@ -11,8 +11,8 @@ const put = (g, x, y, vx, vy) => { Object.assign(g.balls[0], { x, y, vx, vy, lan
 { // where each flipper can send a ball
   const reach = (y, x, s) => { let top = 9999; for (let d = 0; d < 34; d += 1) { const g = create(3); put(g, x + s * (4 + d), y - 13 + d * .5, 0, 0); let i = 0; run(g, 1.3, h => { h.left = h.right = i++ > 1; h.balls[0] && (top = Math.min(top, h.balls[0].y)); }); } return top; };
   ok('cemetery flippers reach the woods', reach(968, 84, 1) < 620 && reach(968, 178, -1) < 620, `${reach(968, 84, 1) | 0} ${reach(968, 178, -1) | 0}`);
-  ok('woods flippers reach the cathedral', reach(648, 116, 1) < 280 && reach(648, 204, -1) < 280, `${reach(648, 116, 1) | 0} ${reach(648, 204, -1) | 0}`);
-  ok('cathedral flippers reach the heart', reach(304, 84, 1) < 120 && reach(304, 172, -1) < 120);
+  ok('woods flippers reach the castle', reach(648, 116, 1) < 280 && reach(648, 204, -1) < 280, `${reach(648, 116, 1) | 0} ${reach(648, 204, -1) | 0}`);
+  ok('castle flippers reach the heart', reach(304, 84, 1) < 120 && reach(304, 172, -1) < 120);
 }
 { const g = create(9); put(g, 130, 500, -300, 0); g.need = 1; const e = run(g, .6); ok('a knock opens the cabin', e.some(v => v.k === 'door')); put(g, 100, 506, -300, 0); const f = run(g, 5); ok('the cellar gives a second ball', f.some(v => v.k === 'twice') && f.some(v => v.k === 'seal')); }
 { const g = create(4); g.save = 5; put(g, 131, 1000, 0, 100); const e = run(g, 2); ok('the ground gives you back', e.some(v => v.k === 'back') && g.lives === 3); }

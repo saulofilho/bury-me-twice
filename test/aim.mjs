@@ -1,5 +1,5 @@
 // What a ball rolling down each flipper hits, by the place where the flipper takes it.
 import { create, step } from '../src/sim.js';
-const names = { 304: 'cathedral', 648: 'woods', 968: 'cemetery' };
+const names = { 304: 'castle', 648: 'woods', 968: 'cemetery' };
 for (const i of [0, 1, 2, 3, 4, 5]) { const row = []; for (let d = 8; d <= 38; d += 1.5) { const g = create(3), f = g.fl[i]; g.launched = true; g.foes = []; g.respawn = [99, 99, 99]; g.save = 0; Object.assign(g.balls[0], { lane: false, x: f.x + f.s * 1, y: f.y - 14, vx: f.s * 25, vy: 10 }); let hit = '', on = false, top = 9999; for (let k = 0; k < 170 && !hit; k++) { const b = g.balls[0]; if (!b) break; if ((b.x - f.x) * f.s >= d) on = true; g.left = on && f.s > 0; g.right = on && f.s < 0; for (const e of step(g).splice(0)) if (on && ['bump', 'cage', 'candle', 'sigil', 'rap', 'tomb', 'dig', 'spin', 'sling'].includes(e.k)) hit ||= e.k + (e.i ?? ''); if (b.y < f.y - 340) hit ||= 'UP'; top = Math.min(top, b.y); } row.push(hit || '.'); } console.log(names[f0(i)], i % 2 ? 'right' : 'left ', row.join(' ')); }
 function f0(i) { return [304, 304, 648, 648, 968, 968][i]; }
